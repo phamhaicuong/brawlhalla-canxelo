@@ -1,0 +1,41 @@
+name: Build Brawlhalla canxele_loader.dylib (ARM64)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-dylib:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile ARM64 iOS dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "Using SDK: $SDK"
+          clang++ \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=14.0 \
+            -dynamiclib \
+            -fobjc-arc \
+            -O2 \
+            -install_name @rpath/canxele_loader.dylib \
+            -framework Foundation \
+            -framework UIKit \
+            -framework WebKit \
+            -framework GameController \
+            -o canxele_loader.dylib \
+            canxele_loader.mm
+          codesign -f -s - canxele_loader.dylib
+          otool -L canxele_loader.dylib
+          ls -lh canxele_loader.dylib
+
+      - name: Upload canxele_loader.dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canxele_loader_dylib
+          path: canxele_loader.dylib
