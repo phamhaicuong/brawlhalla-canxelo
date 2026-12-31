@@ -1,4 +1,4 @@
-name: Build Brawlhalla canxele_loader.dylib (ARM64)
+name: Build Brawlhalla canxele_loader.dylib (Fast Ubuntu Cross-Compile)
 
 on:
   push:
@@ -7,35 +7,50 @@ on:
 
 jobs:
   build-dylib:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Compile ARM64 iOS dylib
+      - name: Install clang, lld, llvm & iPhoneOS16.5 SDK (theos/sdks)
         run: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          echo "Using SDK: $SDK"
-          clang++ \
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
+          git -C /tmp/sdks sparse-checkout set iPhoneOS16.5.sdk
+          echo "SDK_DIR=/tmp/sdks/iPhoneOS16.5.sdk" >> $GITHUB_ENV
+
+      - name: Cross-compile canxele_loader.dylib (arm64)
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          clang \
+            -x objective-c \
+            -target arm64-apple-ios15.0 \
             -arch arm64 \
-            -isysroot "$SDK" \
-            -miphoneos-version-min=14.0 \
+            -isysroot "$SDK_DIR" \
+            -miphoneos-version-min=15.0 \
+            -fuse-ld=lld \
             -dynamiclib \
             -fobjc-arc \
             -O2 \
-            -install_name @rpath/canxele_loader.dylib \
+            -Wl,-install_name,@rpath/canxele_loader.dylib \
             -framework Foundation \
             -framework UIKit \
             -framework WebKit \
             -framework GameController \
-            -o canxele_loader.dylib \
+            -framework CoreGraphics \
+            -framework QuartzCore \
+            -o dist/canxele_loader.dylib \
             canxele_loader.mm
-          codesign -f -s - canxele_loader.dylib
-          otool -L canxele_loader.dylib
-          ls -lh canxele_loader.dylib
+          file dist/canxele_loader.dylib
+          llvm-objdump --macho --dylibs-used dist/canxele_loader.dylib
+          ls -lh dist/canxele_loader.dylib
 
       - name: Upload canxele_loader.dylib artifact
         uses: actions/upload-artifact@v4
         with:
           name: canxele_loader_dylib
-          path: canxele_loader.dylib
+          path: dist/canxele_loader.dylib
+          if-no-files-found: error

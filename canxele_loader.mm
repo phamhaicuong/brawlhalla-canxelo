@@ -14,6 +14,8 @@
 #import <mach-o/loader.h>
 #import <dlfcn.h>
 #import <stdint.h>
+#import <stdlib.h>
+#import <string.h>
 
 // ============================================================================
 // Safe Mach VM helpers (never crash on bad pointers)
